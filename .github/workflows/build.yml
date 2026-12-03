@@ -1,0 +1,53 @@
+
+name: Build CarPlay Widget
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-26
+
+    steps:
+      - name: Download source code
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Configure application
+        env:
+          SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
+        run: |
+          cat > Config.xcconfig <<EOF
+          CARLYRICS_TEAM_ID =
+          CARLYRICS_BUNDLE_ID = com.personal.mycarplaylyrics
+          CARLYRICS_SPOTIFY_CLIENT_ID = $SPOTIFY_CLIENT_ID
+          EOF
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build iPhone application
+        run: |
+          xcodebuild \
+            -project CarLyrics.xcodeproj \
+            -scheme CarLyrics \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/CarLyrics.app Payload/
+          zip -r MyCarPlayLyrics.ipa Payload
+
+      - name: Upload application
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyCarPlayLyrics
+          path: MyCarPlayLyrics.ipa
